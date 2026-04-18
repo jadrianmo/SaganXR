@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <title>Prehistoric XR | Powered by XR Blocks</title>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+    <link type="text/css" rel="stylesheet" href="https://xrblocks.github.io/css/xr.css" />
+    <script>
+      window.litDisableBundleWarning = true;
+    </script>
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "https://cdn.jsdelivr.net/npm/three@0.182.0/build/three.module.js",
+          "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.182.0/examples/jsm/",
+          "troika-three-text": "https://cdn.jsdelivr.net/gh/protectwise/troika@028b81cf308f0f22e5aa8e78196be56ec1997af5/packages/troika-three-text/src/index.js",
+          "troika-three-utils": "https://cdn.jsdelivr.net/gh/protectwise/troika@v0.52.4/packages/troika-three-utils/src/index.js",
+          "troika-worker-utils": "https://cdn.jsdelivr.net/gh/protectwise/troika@v0.52.4/packages/troika-worker-utils/src/index.js",
+          "bidi-js": "https://esm.sh/bidi-js@%5E1.0.2?target=es2022",
+          "webgl-sdf-generator": "https://esm.sh/webgl-sdf-generator@1.1.1/es2022/webgl-sdf-generator.mjs",
+          "lit": "https://cdn.jsdelivr.net/gh/lit/dist@3/core/lit-core.min.js",
+          "lit/": "https://esm.run/lit@3/",
+          "xrblocks": "https://cdn.jsdelivr.net/npm/xrblocks@0.11.0/build/xrblocks.js",
+          "xrblocks/addons/": "https://cdn.jsdelivr.net/npm/xrblocks@0.11.0/build/addons/"
+        }
+      }
+    </script>
+  </head>
+  <body>
+    <script type="module">
+      import * as THREE from 'three';
+      import * as xb from 'xrblocks';
+      import 'xrblocks/addons/simulator/SimulatorAddons.js';
+
+      const ASSETS_BASE_URL = 'https://cdn.jsdelivr.net/gh/xrblocks/assets@main/';
+
+      /**
+       * A WebXR Experience featuring an animated dinosaur.
+       */
+      class TrexExperience extends xb.Script {
+        constructor() {
+          super();
+          this.dinoModel = null;
+          this.panel = null;
+        }
+
+        async init() {
+          // 1. Setup Lighting for realism
+          const hemiLight = new THREE.HemisphereLight(0xffffff, 0x444444, 3);
+          this.add(hemiLight);
+
+          const dirLight = new THREE.DirectionalLight(0xffffff, 2);
+          dirLight.position.set(5, 10, 7.5);
+          dirLight.castShadow = true;
+          this.add(dirLight);
+
+          // 2. Load the Dinosaur using ModelViewer
+          // We use the Parasaurolophus asset as it is a high-quality animated dinosaur in the XR Blocks repo
+          this.dinoModel = new xb.ModelViewer({
+            castShadow: true,
+            receiveShadow: true
+          });
+          
+          this.add(this.dinoModel);
+
+          await this.dinoModel.loadGLTFModel({
+            data: {
+              path: ASSETS_BASE_URL + 'models/',
+              model: 'Parasaurolophus.glb',
+              scale: { x: 0.4, y: 0.4, z: 0.4 },
+              position: { x: 0, y: 0, z: 0 }
+            },
+            renderer: xb.core.renderer,
+          });
+
+          // Position the dino in front of the user
+          this.dinoModel.position.set(0, 0, -2.5);
+
+          // 3. Create Interaction UI
+          this.createUI();
+        }
+
+        createUI() {
+          this.panel = new xb.SpatialPanel({
+            width: 1.2,
+            height: 0.8,
+            backgroundColor: '#111111cc',
+          });
+
+          // Move the panel to a comfortable viewing position
+          this.panel.position.set(0, 1.4, -1.2);
+          this.add(this.panel);
+
+          const grid = this.panel.addGrid();
+
+          // Title
+          grid.addRow({ weight: 0.2 }).addText({
+            text: 'PREHISTORIC GIANT',
+            fontSize: 0.08,
+            fontColor: '#ffcc00'
+          });
+
+          // Description
+          grid.addRow({ weight: 0.4 }).addText({
+            text: 'Witness the majesty of the Cretaceous period. Pinch to interact.',
+            fontSize: 0.05,
+            fontColor: '#ffffff'
+          });
+
+          // Buttons
+          const btnRow = grid.addRow({ weight: 0.3 });
+          
+          const roarBtn = btnRow.addCol({ weight: 0.5 }).addTextButton({
+            text: 'ROAR',
+            backgroundColor: '#aa0000',
+            fontColor: '#ffffff'
+          });
+
+          roarBtn.onTriggered = () => {
+            this.triggerRoarEffect();
+          };
+
+          const danceBtn = btnRow.addCol({ weight: 0.5 }).addTextButton({
+            text: 'DANCE',
+            backgroundColor: '#0055aa',
+            fontColor: '#ffffff'
+          });
+
+          danceBtn.onTriggered = () => {
+            this.triggerDanceEffect();
+          };
+
+          this.panel.updateLayouts();
+        }
+
+        triggerRoarEffect() {
+          // Visual feedback for the "Roar" action
+          const originalScale = this.dinoModel.scale.x;
+          
+          // Simple "jump" or expansion to simulate a roar start
+          new Promise(async (resolve) => {
+             for(let i=0; i<10; i++) {
+               this.dinoModel.scale.addScalar(0.01);
+               await new Promise(r => setTimeout(r, 20));
+             }
+             for(let i=0; i<10; i++) {
+               this.dinoModel.scale.addScalar(-0.01);
+               await new Promise(r => setTimeout(r, 20));
+             }
+          });
+          
+          console.log("Dinosaur Roars!");
+        }
+
+        triggerDanceEffect() {
+           this.isDancing = !this.isDancing;
+        }
+
+        update() {
+          const delta = xb.getDeltaTime();
+          
+          // Gentle rotation if not being interacted with
+          if (this.dinoModel && this.dinoModel.gltf) {
+            if (this.isDancing) {
+               this.dinoModel.rotation.y += delta * 5;
+               this.dinoModel.position.y = Math.sin(performance.now() * 0.005) * 0.2;
+            } else {
+               this.dinoModel.rotation.y += delta * 0.2;
+               this.dinoModel.position.y = THREE.MathUtils.lerp(this.dinoModel.position.y, 0, 0.1);
+            }
+          }
+        }
+      }
+
+      // Initialize the XR Blocks engine
+      document.addEventListener('DOMContentLoaded', () => {
+        const options = new xb.Options();
+        options.enableUI();
+        options.enableHands();
+        options.reticles.enabled = true;
+        options.setAppTitle('Prehistoric XR');
+
+        xb.add(new TrexExperience());
+        xb.init(options);
+      });
+    </script>
+  </body>
+</html>
